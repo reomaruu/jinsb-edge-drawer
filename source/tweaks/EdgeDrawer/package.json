@@ -1,9 +1,9 @@
 {
   "id": "dev.edgedrawer.alpha",
-  "name": "Edge Drawer Alpha 5",
-  "version": "0.6.0",
+  "name": "Edge Drawer Alpha 6",
+  "version": "0.7.0",
   "section": "Multitasking",
-  "description": "タブを少し内側に引いてホールドし、上下に動かして選択。アプリごとに好きなマークも指定できます。",
+  "description": "格納済みタブを引いて選択。選択順の不具合を修正し、同名タブの識別と触覚フィードバックを追加。",
   "prefs": [
     {
       "key": "left",
@@ -46,6 +46,18 @@
       "max": 1000,
       "step": 50,
       "default": 400
+    },
+    {
+      "kind": "switch",
+      "key": "hapticFeedback",
+      "title": "選択が変わると振動（試験機能）",
+      "default": false
+    },
+    {
+      "kind": "switch",
+      "key": "autoMarks",
+      "title": "よく使うアプリに絵文字を自動設定",
+      "default": false
     },
     {
       "kind": "text",

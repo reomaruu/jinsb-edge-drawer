@@ -56,7 +56,7 @@
     function caption(row,compact,left,mark,highlight) {
         if (!row.name || row.key===null) return;
         if (!compact && !mark && !highlight) {if (labels[row.key]) title(row.view,row.key,true); return;}
-        var short=compact ? (mark || Array.from(row.name.trim()).slice(0,2).join("")) :
+        var short=compact ? (row.unique || shortName(row)) :
             (highlight ? "▶ " : "")+(mark ? mark+" " : "")+row.name;
         if (!short) return;
         var record=labels[row.key];
@@ -74,7 +74,40 @@
         var raw=pref(key);
         return typeof raw==="number" && isFinite(raw) ? clamp(raw,min,max) : def;
     }
-    var pick=null;
+    var pick=null, hapticOK=true;
+    function feedback() {
+        if (!hapticOK || !pref("hapticFeedback")) return;
+        try {
+            var generator=cls("UISelectionFeedbackGenerator");
+            if (!generator) throw new Error("unsupported");
+            generator.alloc().init().selectionChanged();
+        } catch (_) {
+            hapticOK=false;
+            log("[EdgeDrawer] haptics unavailable");
+        }
+    }
+    var symbols={"line":"💬","discord":"🎧","chatgpt":"✦","safari":"🧭","youtube":"▶️",
+        "spotify":"🎵","livecontainer":"📦","メモ":"📝","notes":"📝","電卓":"🧮",
+        "計算機":"🧮","calculator":"🧮","メール":"✉️","mail":"✉️","写真":"🌄","photos":"🌄"};
+    function shortName(row) {
+        return row.mark || Array.from(row.name.trim()).slice(0,2).join("");
+    }
+    // Number duplicate short captions in stable window order, without saving app names.
+    function distinguish(rows) {
+        var groups=Object.create(null);
+        rows.forEach(function(r) {
+            var name=shortName(r);
+            if (name && r.key!==null) (groups[name]||(groups[name]=[])).push(r);
+        });
+        Object.keys(groups).forEach(function(name) {
+            var group=groups[name];
+            if(group.length<2) return;
+            group.sort(function(a,b){return Number(a.key)-Number(b.key);});
+            group.forEach(function(r,i){
+                r.unique=(r.mark || Array.from(name)[0])+(i+1);
+            });
+        });
+    }
     function parseMarks(input) {
         var map=Object.create(null);
         String(input||"").slice(0,512).split(/[,、，]/).forEach(function(pair){
@@ -108,6 +141,7 @@
         var picking=rail && drag && !!pref("picker");
         var marks=rail ? parseMarks(pref("marks")) : Object.create(null);
         var released=null;
+        var autoMarks=rail && !!pref("autoMarks");
         var abortKey=null;
         if (pick && (!picking || windows.length!==pick.total)) {
             abortKey=pick.key;
@@ -139,7 +173,6 @@
             }
             if (key!==null) seen[key]=true;
             var suspend=!!pref("landscape") && b[2]>b[3];
-            if (pick && pick.key===key && (suspend || open || !last || old)) pick=null;
             function remember(frame,isOpen) {
                 if (key!==null) fresh[key]={f:frame.slice(),open:isOpen,width:b[2],height:b[3],left:left};
             }
@@ -147,6 +180,11 @@
                 return rect(p) && (key===null || s.key===null || s.key===key) && near(s.x,f[0]) && near(s.y,f[1]) &&
                     p.every(function(n,j){return near(n,s.saved[j]);});
             });
+            // Rotation can move the tab before it is expanded. Restore only the matching window.
+            if (!old && key!==null && (open || reset || suspend) && rect(p)) {
+                old=slots.find(function(s){return s.key===key && p.every(function(n,j){return near(n,s.saved[j]);});});
+            }
+            if (pick && pick.key===key && (suspend || open || !last || old)) pick=null;
             if (abortKey!==key && !suspend && drag && last && last.open===open && !old &&
                 near(f[2],last.f[2]) && near(f[3],last.f[3])) {
                 var dx=(f[0]-last.f[0])*(left ? -1 : 1), dy=f[1]-last.f[1];
@@ -171,7 +209,9 @@
                             pick.live=true;
                             if (now-pick.start>=number("hold",250,1000,400)) {
                                 pick.ready=true;
-                                pick.target=-dx>=18 ? candidate(pick,dy) : null;
+                                var target=-dx>=18 ? candidate(pick,dy) : null;
+                                if (target && target!==pick.target && !pick.invalid) feedback();
+                                pick.target=target;
                             }
                         }
                         if (pick && key===pick.key && held!==true) {
@@ -241,7 +281,9 @@
             if (key!==null && !recent[key]) recent[key]=++seq;
             var name=rail || labels[key] ? title(v,key,!rail) : "";
             var rank=priority.indexOf(name.trim().toLowerCase());
-            rows.push({name:name,rank:rank<0 ? Infinity : rank,key:key,view:v,frame:f,saved:p,bounds:b,old:old});
+            var normalized=name.trim().toLowerCase();
+            var mark=marks[normalized] || (autoMarks && Object.prototype.hasOwnProperty.call(symbols,normalized) ? symbols[normalized] : "");
+            rows.push({mark:mark,name:name,rank:rank<0 ? Infinity : rank,key:key,view:v,frame:f,saved:p,bounds:b,old:old});
         }
         if (pick && !pick.live) pick=null;
         if (pick && pick.tabs.some(function(t){return !seen[t.key];})) {
@@ -299,6 +341,7 @@
             if(grouped) return (a.rank-b.rank) || ((recent[b.key]||0)-(recent[a.key]||0));
             return (a.old ? a.old.y : Infinity)-(b.old ? b.old.y : Infinity);
         });
+        if (rail) distinguish(rows);
         rows.forEach(function(row,index){
             var b=row.bounds, f=row.frame;
             var since=now;
@@ -311,7 +354,7 @@
             var top=b[1]+60, bottom=b[1]+b[3]-44-f[3];
             var y=clamp(row.old ? row.old.y : f[1],top,bottom);
             if (grouped) { y=cursor; cursor+=f[3]+gap; }
-            var mark=marks[row.name.trim().toLowerCase()]||"";
+            var mark=row.mark;
             var compact=rail && !reveal && (!!pref("hideLabels") || index>=count || inset>0 || (mark && !!pref("markOnly")));
             caption(row,compact,left && inset>0,mark,!!(pick && pick.ready && pick.target===row.key));
             function free(t) {
@@ -344,9 +387,9 @@
             try { update(true); } catch (_) {log("[EdgeDrawer] reset unavailable");}
             slots=[]; pick=null; revealUntil=0; history=Object.create(null); recent=Object.create(null); labels=Object.create(null); active=null; return;
         }
-        failed=false; warned=false;
+        failed=false; warned=false; hapticOK=true;
         stop=every(0.25,tick);
-        log("[EdgeDrawer] Alpha 5 active");
+        log("[EdgeDrawer] Alpha 6 active");
     }
     onSwitch(enable);
     enable(true);
