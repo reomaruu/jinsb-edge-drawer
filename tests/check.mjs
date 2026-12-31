@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import assert from "node:assert/strict";
 const manifest = JSON.parse(readFileSync(new URL("../docs/repo.json", import.meta.url), "utf8"));
-const js = manifest.packages[0].script;
+const js = manifest.packages.find(p=>p.id==="dev.edgedrawer.compat").script;
 function run({available = true, queryFails = false} = {}) {
     const logs = [], timers = [];
     let onSwitch;
@@ -29,5 +29,5 @@ a.onSwitch(true);
 assert(a.logs.some(s => s.includes("enabled")));
 assert(run({available:false}).logs.some(s => s.includes("class unavailable")));
 assert(run({queryFails:true}).logs.some(s => s.includes("view query unavailable")));
-assert.equal(manifest.packages.length, 1);
+assert.equal(manifest.packages.length, 2);
 console.log("PASS: supported, class absent, query failure, disable, re-enable, manifest validation");

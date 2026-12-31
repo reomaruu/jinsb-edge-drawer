@@ -1,24 +1,24 @@
-# Edge Drawer Lab — Source compatibility probe 0.1.0
+# Edge Drawer Lab
 
-## 目的
-jinsb の Sources から、既に有効な MilkyWay の独自ウィンドウクラスを認識できるかを確認するための診断です。ドロワー機能は未実装です。
-フック、画面操作、入力の捕捉、アプリデータの取得、永続設定の変更は行いません。
+jinsb の MilkyWay 用に、最小化したタイトルバーを画面端に並べる実験版です。
 
-## 配布
-公開するファイルは `docs/repo.json` です。GitHub Pagesなど通常の静的ホスティングでHTTPS配信したリポジトリURLを、jinsb の Sources に登録する構成を想定します。
-jinsb本体や脆弱性を利用する部分のコードは含みません。
+## Alpha 1 (0.2.0)
+同じ Source を更新して Edge Drawer Alpha 1 を選択します。診断版とは別パッケージです。
+最初は計算機などを1枚だけ開き、黄色のボタンで最小化してください。
+標準の幅100ptのタブが右端に移動したら、タップして元の位置に戻るか確認してください。
+「左端に配置」も選択できます。無効化の前にすべてのタブを開いてください。
 
-## 結果
-MilkyWayが既に有効な環境で診断を有効にすると、ログに [EdgeDrawer] が付き、クラスの有無と認識できたビュー数のみ出力されます。8秒後、20秒後にも確認します。ウィンドウの表示中・最小化中で差があることがあります。
-クラスが見つからない場合やビューの照会に失敗した場合は変更を加えずログを残します。
-この診断から、操作・キーボード・安全性の保証はできません。
+- 0.4秒間隔で既存タブの位置を確認します。短時間での開閉、画面回転中、配置スペース不足では復帰位置がずれる可能性があります。
+- APIエラー時は自動停止します。ログの [EdgeDrawer] の行で状態を確認できます。
+- スワイプ、キーボードの修正は未実装です。実機での動作、電池消費は未検証です。
+- Edge Drawer Compatibility 0.1.0 は従来の読み取り専用診断です。Alpha 1 はウィンドウ位置を変更します。
 
-## ファイル
-- source/ : 編集用のソース
-- docs/repo.json : 配布用インラインマニフェスト
-- build.py : マニフェスト生成
-- tests/check.mjs : JavaScriptの模擬環境テスト
+## 開発
+配布元は docs/repo.json です。ソースは source/tweaks 内にあります。
+再生成と模擬テストはプロジェクトのルートで実行します。
 
-## テスト
-`python3 build.py` および `node tests/check.mjs`。
-実機のSourcesランタイムでは未検証です。一次資料: https://github.com/34306/jinsb/tree/main/source_template
+```
+python3 build.py
+node tests/check.mjs
+node tests/layout.mjs
+```

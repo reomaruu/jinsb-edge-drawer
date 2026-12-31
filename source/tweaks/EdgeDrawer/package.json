@@ -1,0 +1,11 @@
+{
+  "id":"dev.edgedrawer.alpha",
+  "name":"Edge Drawer Alpha 1",
+  "version":"0.2.0",
+  "section":"Multitasking",
+  "description":"MilkyWayの最小化タブを画面端に並べます。タップで元の位置へ復帰。実機検証用。",
+  "prefs":[
+    {"key":"left","kind":"switch","default":false,"title":"左端に配置"},
+    {"kind":"note","title":"黄色で格納、タブをタップで復帰。無効化の前にタブを開いてください。"}
+  ]
+}

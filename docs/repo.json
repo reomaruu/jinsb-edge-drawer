@@ -1,6 +1,6 @@
 {
   "name": "Edge Drawer Lab",
-  "description": "Read-only compatibility checks for an experimental MilkyWay companion.",
+  "description": "MilkyWayの画面端タブと読み取り専用の互換性診断",
   "packages": [
     {
       "id": "dev.edgedrawer.compat",
@@ -15,6 +15,26 @@
         }
       ],
       "script": "/* Edge Drawer Lab 0.1.0 — read-only compatibility check.\n * No hooks, no view writes, no app information, no persistent changes. */\n(function () {\n    var active = true;\n    var classes = [\"MWWindowView\", \"MWPassthroughWindow\"];\n    function scan(stage) {\n        if (!active) return;\n        log(\"[EdgeDrawer] \" + stage + \" (read-only)\");\n        classes.forEach(function (name) {\n            try {\n                if (!cls(name)) {\n                    log(\"[EdgeDrawer] \" + name + \": class unavailable\");\n                    return;\n                }\n                var list = views(name);\n                var count = list && typeof list.length === \"number\" ? list.length : \"unknown\";\n                log(\"[EdgeDrawer] \" + name + \": class available; views=\" + count);\n            } catch (error) {\n                log(\"[EdgeDrawer] \" + name + \": view query unavailable\");\n            }\n        });\n    }\n    onSwitch(function (enabled) {\n        active = !!enabled;\n        if (active) scan(\"enabled\");\n    });\n    scan(\"initial\");\n    after(8, function () { scan(\"8 seconds\"); });\n    after(20, function () { scan(\"20 seconds\"); });\n}());\n"
+    },
+    {
+      "id": "dev.edgedrawer.alpha",
+      "name": "Edge Drawer Alpha 1",
+      "version": "0.2.0",
+      "section": "Multitasking",
+      "description": "MilkyWayの最小化タブを画面端に並べます。タップで元の位置へ復帰。実機検証用。",
+      "prefs": [
+        {
+          "key": "left",
+          "kind": "switch",
+          "default": false,
+          "title": "左端に配置"
+        },
+        {
+          "kind": "note",
+          "title": "黄色で格納、タブをタップで復帰。無効化の前にタブを開いてください。"
+        }
+      ],
+      "script": "// Only position existing MilkyWay windows. Never retain native views between ticks.\n(function () {\n    var stop = null, slots = [], failed = false;\n    function rect(r) {\n        return r && r.length === 4 && [0,1,2,3].every(function(i) {\n            return typeof r[i] === \"number\" && isFinite(r[i]);\n        }) && r[2] > 0 && r[3] > 0;\n    }\n    function near(a,b) { return Math.abs(a-b) < 1; }\n    function clamp(x,lo,hi) { return Math.max(lo,Math.min(x,hi)); }\n    function move(v,f,x,y) {\n        if (!near(f[0],x) || !near(f[1],y))\n            v.setFrame_([x,y,f[2],f[3]]);\n    }\n    function update(reset) {\n        var windows = views(\"MWWindowView\");\n        if (!windows || typeof windows.length !== \"number\" || windows.length > 16) return;\n        var next = [], rows = [], left = !!pref(\"left\");\n        for (var i=0; i<windows.length; i++) {\n            var v=windows[i], parent=v.superview();\n            if (!parent) continue;\n            var f=v.frame(), b=parent.bounds(), p=v.prevFrame();\n            if (!rect(f) || !rect(b) || !rect(p) || b[2]<200 || b[3]<180) continue;\n            var open=v.isOpen();\n            if (open !== true && open !== false && open !== 1 && open !== 0) continue;\n            var old=slots.find(function(s) {\n                return near(s.x,f[0]) && near(s.y,f[1]) &&\n                    p.every(function(n,j){return near(n,s.saved[j]);});\n            });\n            if (open || reset) {\n                if (old) {\n                    move(v,f,clamp(p[0],b[0],b[0]+b[2]-f[2]),\n                        clamp(p[1],b[1],b[1]+b[3]-f[3]));\n                    log(\"[EdgeDrawer] restored\");\n                }\n                continue;\n            }\n            if (!near(f[2],100) || f[3]>64 || p[3]<=f[3]) continue;\n            rows.push({view:v,frame:f,saved:p,bounds:b,old:old});\n        }\n        // Keep occupied rows stable even if the frontmost window changes.\n        rows.sort(function(a,b){return (a.old ? a.old.y : Infinity)-(b.old ? b.old.y : Infinity);});\n        rows.forEach(function(row){\n            var b=row.bounds, f=row.frame;\n            var x=left ? b[0] : b[0]+b[2]-f[2];\n            var top=b[1]+60, bottom=b[1]+b[3]-44-f[3];\n            var y=clamp(row.old ? row.old.y : f[1],top,bottom);\n            function free(t) {\n                return t<=bottom && !next.some(function(s){return t<s.y+s.h+8 && t+f[3]+8>s.y;});\n            }\n            if (!free(y)) {\n                for (y=top; y<=bottom && !free(y); y+=f[3]+8) {}\n                if (y>bottom) return;\n            }\n            move(row.view,f,x,y);\n            if (!row.old) log(\"[EdgeDrawer] docked\");\n            next.push({x:x,y:y,h:f[3],saved:row.saved.slice()});\n        });\n        slots=next;\n    }\n    function tick() {\n        if (failed) return;\n        try { update(false); }\n        catch (_) {\n            failed=true;\n            if (stop) {stop(); stop=null;}\n            log(\"[EdgeDrawer] layout unavailable; paused\");\n        }\n    }\n    function enable(on) {\n        if (stop) {stop(); stop=null;}\n        if (!on) {\n            try { update(true); } catch (_) {log(\"[EdgeDrawer] reset unavailable\");}\n            slots=[]; return;\n        }\n        failed=false;\n        stop=every(0.4,tick);\n        log(\"[EdgeDrawer] Alpha 1 active\");\n    }\n    onSwitch(enable);\n    enable(true);\n}());\n"
     }
   ]
 }
