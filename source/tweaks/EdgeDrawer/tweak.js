@@ -16,6 +16,9 @@
         var windows = views("MWWindowView");
         if (!windows || typeof windows.length !== "number" || windows.length > 16) return;
         var next = [], rows = [], left = !!pref("left");
+        var now=Date.now(), auto=!!pref("autoNub");
+        var delay=Number(pref("autoNub-time"));
+        delay=1000*(isFinite(delay) && delay>=1 ? clamp(Math.round(delay),1,30) : 5);
         for (var i=0; i<windows.length; i++) {
             var v=windows[i], parent=v.superview();
             if (!parent) continue;
@@ -42,7 +45,13 @@
         rows.sort(function(a,b){return (a.old ? a.old.y : Infinity)-(b.old ? b.old.y : Infinity);});
         rows.forEach(function(row){
             var b=row.bounds, f=row.frame;
-            var x=left ? b[0] : b[0]+b[2]-f[2];
+            var since=now;
+            if (auto && row.old && row.old.auto && row.old.left===left &&
+                row.old.width===b[2] && row.old.height===b[3])
+                since=Math.min(row.old.since,now);
+            // Leave at least 52 points of the native button accessible.
+            var inset=auto && now-since>=delay ? Math.max(0,f[2]-52) : 0;
+            var x=left ? b[0]-inset : b[0]+b[2]-f[2]+inset;
             var top=b[1]+60, bottom=b[1]+b[3]-44-f[3];
             var y=clamp(row.old ? row.old.y : f[1],top,bottom);
             function free(t) {
@@ -54,7 +63,7 @@
             }
             move(row.view,f,x,y);
             if (!row.old) log("[EdgeDrawer] docked");
-            next.push({x:x,y:y,h:f[3],saved:row.saved.slice()});
+            next.push({auto:auto,since:since,left:left,width:b[2],height:b[3],x:x,y:y,h:f[3],saved:row.saved.slice()});
         });
         slots=next;
     }
@@ -75,7 +84,7 @@
         }
         failed=false;
         stop=every(0.4,tick);
-        log("[EdgeDrawer] Alpha 1 active");
+        log("[EdgeDrawer] Alpha 2 active");
     }
     onSwitch(enable);
     enable(true);

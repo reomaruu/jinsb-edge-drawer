@@ -1,0 +1,83 @@
+{
+  "package": "com.johndie.pulloverpro-rootless",
+  "version": "3.0.1",
+  "authors": [
+    "c1d3r",
+    "Jond_ie"
+  ],
+  "fields": {
+    "enabled": {
+      "default": true,
+      "status": "adapted",
+      "target": "package switch"
+    },
+    "style": {
+      "default": "Recent Apps",
+      "validValues": [
+        "Recent Apps",
+        "Favorites"
+      ],
+      "status": "pending"
+    },
+    "recentAppsCount": {
+      "default": 5,
+      "min": 1,
+      "max": 10,
+      "status": "pending"
+    },
+    "favorites": {
+      "status": "pending"
+    },
+    "leftHanded": {
+      "default": false,
+      "status": "adapted",
+      "target": "left"
+    },
+    "darkHandle": {
+      "default": false,
+      "status": "pending"
+    },
+    "hideLabels": {
+      "default": false,
+      "status": "pending"
+    },
+    "quickswitchScale": {
+      "default": 1.75,
+      "min": 1.0,
+      "max": 2.5,
+      "status": "pending"
+    },
+    "hideHandle": {
+      "default": false,
+      "status": "pending"
+    },
+    "closeOnHome": {
+      "default": true,
+      "status": "pending"
+    },
+    "hideInLandscape": {
+      "default": true,
+      "status": "pending"
+    },
+    "hapticFeedback": {
+      "default": true,
+      "status": "pending"
+    },
+    "keyboardAvoiding": {
+      "default": false,
+      "status": "pending"
+    },
+    "autoNub": {
+      "default": false,
+      "status": "adapted",
+      "target": "autoNub"
+    },
+    "autoNub-time": {
+      "default": 5,
+      "min": 1,
+      "max": 30,
+      "status": "adapted",
+      "target": "autoNub-time"
+    }
+  }
+}

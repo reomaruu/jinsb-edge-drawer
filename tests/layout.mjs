@@ -5,7 +5,7 @@ const repo=JSON.parse(readFileSync('docs/repo.json'));
 const code=repo.packages.find(p=>p.id==='dev.edgedrawer.alpha').script;
 let all=[], tick, toggle, left=false, bounds=[0,0,390,844], stopped=0;
 const logs=[];
-vm.runInNewContext(code,{views:()=>all, pref:()=>left, every:(s,fn)=>{tick=fn;return ()=>stopped++},onSwitch:fn=>toggle=fn,log:s=>logs.push(s)});
+vm.runInNewContext(code,{views:()=>all, pref:key=>key==="left" && left, every:(s,fn)=>{tick=fn;return ()=>stopped++},onSwitch:fn=>toggle=fn,log:s=>logs.push(s)});
 function tab(x,y){
  return {f:[x,y,100,24],p:[x,y,190,320],open:false,changes:0,
  superview:()=>({bounds:()=>bounds}),frame(){return this.f},prevFrame(){return this.p},
