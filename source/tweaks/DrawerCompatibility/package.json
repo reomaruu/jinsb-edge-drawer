@@ -1,0 +1,10 @@
+{
+  "id": "dev.edgedrawer.compat",
+  "name": "Edge Drawer Compatibility",
+  "version": "0.1.0",
+  "section": "Diagnostics",
+  "description": "Checks whether the existing MilkyWay window types are visible to a source. No UI changes.",
+  "prefs": [
+    {"kind":"note","title":"Read-only check. Review the jinsb log for [EdgeDrawer] results."}
+  ]
+}

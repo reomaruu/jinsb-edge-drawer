@@ -1,0 +1,20 @@
+{
+  "name": "Edge Drawer Lab",
+  "description": "Read-only compatibility checks for an experimental MilkyWay companion.",
+  "packages": [
+    {
+      "id": "dev.edgedrawer.compat",
+      "name": "Edge Drawer Compatibility",
+      "version": "0.1.0",
+      "section": "Diagnostics",
+      "description": "Checks whether the existing MilkyWay window types are visible to a source. No UI changes.",
+      "prefs": [
+        {
+          "kind": "note",
+          "title": "Read-only check. Review the jinsb log for [EdgeDrawer] results."
+        }
+      ],
+      "script": "/* Edge Drawer Lab 0.1.0 — read-only compatibility check.\n * No hooks, no view writes, no app information, no persistent changes. */\n(function () {\n    var active = true;\n    var classes = [\"MWWindowView\", \"MWPassthroughWindow\"];\n    function scan(stage) {\n        if (!active) return;\n        log(\"[EdgeDrawer] \" + stage + \" (read-only)\");\n        classes.forEach(function (name) {\n            try {\n                if (!cls(name)) {\n                    log(\"[EdgeDrawer] \" + name + \": class unavailable\");\n                    return;\n                }\n                var list = views(name);\n                var count = list && typeof list.length === \"number\" ? list.length : \"unknown\";\n                log(\"[EdgeDrawer] \" + name + \": class available; views=\" + count);\n            } catch (error) {\n                log(\"[EdgeDrawer] \" + name + \": view query unavailable\");\n            }\n        });\n    }\n    onSwitch(function (enabled) {\n        active = !!enabled;\n        if (active) scan(\"enabled\");\n    });\n    scan(\"initial\");\n    after(8, function () { scan(\"8 seconds\"); });\n    after(20, function () { scan(\"20 seconds\"); });\n}());\n"
+    }
+  ]
+}
