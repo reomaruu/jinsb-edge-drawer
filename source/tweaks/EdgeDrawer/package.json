@@ -1,9 +1,9 @@
 {
   "id": "dev.edgedrawer.alpha",
-  "name": "Edge Drawer Alpha 3",
-  "version": "0.4.0",
+  "name": "Edge Drawer Alpha 4",
+  "version": "0.5.0",
   "section": "Multitasking",
-  "description": "タイトルバーを画面端にドラッグして格納。タブを内側へ引くか、タップで復帰。",
+  "description": "MilkyWayのタブをまとめて切り替え。優先アプリ、履歴順、頭文字表示と自動格納に対応。",
   "prefs": [
     {
       "key": "left",
@@ -27,6 +27,72 @@
       "default": 40
     },
     {
+      "kind": "switch",
+      "key": "rail",
+      "title": "端にまとめて並べる",
+      "default": true
+    },
+    {
+      "kind": "switch",
+      "key": "single",
+      "title": "切り替え時に前のタブを格納",
+      "default": false
+    },
+    {
+      "kind": "text",
+      "key": "favorites",
+      "title": "優先する表示名（カンマ区切り）",
+      "default": ""
+    },
+    {
+      "kind": "slider",
+      "key": "recentAppsCount",
+      "title": "名前を表示する上位の件数",
+      "default": 5,
+      "min": 1,
+      "max": 10,
+      "step": 1
+    },
+    {
+      "kind": "switch",
+      "key": "hideLabels",
+      "title": "すべて頭文字で表示",
+      "default": false
+    },
+    {
+      "key": "revealTime",
+      "kind": "slider",
+      "min": 2,
+      "max": 10,
+      "step": 1,
+      "default": 4,
+      "title": "縦ドラッグで名前を表示する秒数"
+    },
+    {
+      "kind": "slider",
+      "key": "spacing",
+      "title": "タブの間隔（pt）",
+      "default": 16,
+      "min": 8,
+      "max": 32,
+      "step": 2
+    },
+    {
+      "kind": "slider",
+      "key": "anchor",
+      "title": "一覧の縦位置（%）",
+      "default": 50,
+      "min": 0,
+      "max": 100,
+      "step": 5
+    },
+    {
+      "kind": "switch",
+      "key": "landscape",
+      "title": "横画面では端への配置を休止",
+      "default": false
+    },
+    {
       "key": "autoNub",
       "kind": "switch",
       "title": "Auto-Nub（タブを自動で格納）",
@@ -43,7 +109,7 @@
     },
     {
       "kind": "note",
-      "title": "右端が初期位置です。指を離すと開閉します。黄色ボタンとタップも使えます。"
+      "title": "内側へ引くと復帰。上下に32pt以上動かすと一覧を一時表示します。優先名は LINE,Discord のように入力します。"
     }
   ]
 }

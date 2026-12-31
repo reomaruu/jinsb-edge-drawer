@@ -34,9 +34,51 @@
         move(v,f,x,y);
         return [x,y,f[2],f[3]];
     }
+    // Store plain values only, and only for windows still present.
+    var revealUntil=0;
+    var labels=Object.create(null), recent=Object.create(null), seq=0, active=null;
+    function title(v,key,restore) {
+        if (key===null) return "";
+        try {
+            var label=v.titleLabel(), value=label.text(), record=labels[key];
+            if (typeof value!=="string") return "";
+            if (record && (restore || value!==record.short)) {
+                if (record.align!==undefined) label.setTextAlignment_(record.align);
+            }
+            if (record && value===record.short) {
+                if (restore) { label.setText_(record.name); delete labels[key]; }
+                return record.name;
+            }
+            delete labels[key];
+            return value;
+        } catch (_) { return ""; }
+    }
+    function caption(row,compact,left) {
+        if (!row.name || row.key===null) return;
+        if (!compact) {if (labels[row.key]) title(row.view,row.key,true); return;}
+        var short=Array.from(row.name.trim()).slice(0,2).join("");
+        if (!short) return;
+        var record=labels[row.key];
+        if (record && record.short===short && record.left===left) return;
+        try {
+            var label=row.view.titleLabel();
+            var align=record ? record.align : label.textAlignment();
+            if (typeof align!=="number") return;
+            labels[row.key]={name:row.name,short:short,left:left,align:align};
+            label.setText_(short);
+            label.setTextAlignment_(left ? 2 : 0);
+        } catch (_) {}
+    }
+    function number(key,min,max,def) {
+        var raw=pref(key);
+        return typeof raw==="number" && isFinite(raw) ? clamp(raw,min,max) : def;
+    }
     function update(reset) {
         var windows = views("MWWindowView");
         if (!windows || typeof windows.length !== "number" || windows.length > 16) return;
+        var rail=!reset && !!pref("rail"), single=rail && !!pref("single");
+        var openRows=[], selected=null, seen=Object.create(null);
+        var priority=String(pref("favorites")||"").slice(0,500).toLowerCase().split(/[,、，]/).map(function(n){return n.trim();}).filter(Boolean);
         var next = [], rows = [], left = !!pref("left");
         var now=Date.now(), auto=!!pref("autoNub");
         var delay=Number(pref("autoNub-time"));
@@ -53,7 +95,7 @@
             open=!!open;
             if (!open && !rect(p)) continue;
             var key=null, last=null;
-            if (drag || reset) {
+            if (drag || reset || rail || active!==null || Object.keys(labels).length) {
                 try {
                     var id=v.hash();
                     if (typeof id==="number" && isFinite(id)) key=String(id);
@@ -65,6 +107,8 @@
                 last=key!==null && history[key];
                 if (last && (last.width!==b[2] || last.height!==b[3] || last.left!==left)) last=null;
             }
+            if (key!==null) seen[key]=true;
+            var suspend=!!pref("landscape") && b[2]>b[3];
             function remember(frame,isOpen) {
                 if (key!==null) fresh[key]={f:frame.slice(),open:isOpen,width:b[2],height:b[3],left:left};
             }
@@ -72,7 +116,7 @@
                 return rect(p) && (key===null || s.key===null || s.key===key) && near(s.x,f[0]) && near(s.y,f[1]) &&
                     p.every(function(n,j){return near(n,s.saved[j]);});
             });
-            if (drag && last && last.open===open && !old &&
+            if (!suspend && drag && last && last.open===open && !old &&
                 near(f[2],last.f[2]) && near(f[3],last.f[3])) {
                 var dx=(f[0]-last.f[0])*(left ? -1 : 1), dy=f[1]-last.f[1];
                 var edge=left ? b[0]-f[0] : f[0]+f[2]-b[0]-b[2];
@@ -87,6 +131,11 @@
                             fresh[key]=last;
                             slots.forEach(function(s){if(s.key===key)next.push(s);});
                             continue;
+                        }
+                        if (rail && held===false && !open && Math.abs(dy)>=32 && Math.abs(dy)>Math.abs(dx)) {
+                            old=slots.find(function(s){return s.key===key;});
+                            revealUntil=now+1000*number("revealTime",2,10,4);
+                            log("[EdgeDrawer] names revealed");
                         }
                         var inward=!open && -dx>=threshold;
                         var outward=open && dx>=24 && edge>=-6;
@@ -110,7 +159,15 @@
                     }
                 }
             }
-            if (open || reset) {
+            if (open || reset || suspend) {
+                if (key!==null && labels[key]) title(v,key,true);
+                if (open && !reset && !suspend && key!==null) {
+                    if (old || (last && !last.open)) {
+                        selected=key;
+                        recent[key]=++seq;
+                    }
+                    openRows.push({view:v,key:key});
+                }
                 if (old) {
                     f=restored(v,f,b,p);
                     log("[EdgeDrawer] restored");
@@ -119,25 +176,59 @@
                 continue;
             }
             if (!near(f[2],100) || f[3]>64 || p[3]<=f[3]) continue;
-            rows.push({key:key,view:v,frame:f,saved:p,bounds:b,old:old});
+            if (key!==null && !recent[key]) recent[key]=++seq;
+            var name=rail || labels[key] ? title(v,key,!rail) : "";
+            var rank=priority.indexOf(name.trim().toLowerCase());
+            rows.push({name:name,rank:rank<0 ? Infinity : rank,key:key,view:v,frame:f,saved:p,bounds:b,old:old});
         }
-        // Keep occupied rows stable even if the frontmost window changes.
-        rows.sort(function(a,b){return (a.old ? a.old.y : Infinity)-(b.old ? b.old.y : Infinity);});
-        rows.forEach(function(row){
+        if (single && selected!==null && active!==null && active!==selected) {
+            var previous=openRows.find(function(r){return r.key===active;});
+            if (previous) {
+                try {
+                    if (tracking(previous.view)===false && toggleTab(previous.view,true))
+                        log("[EdgeDrawer] switched");
+                } catch (_) {log("[EdgeDrawer] previous window left open");}
+            }
+        }
+        if (selected!==null) {active=selected;revealUntil=0;}
+        if (!rail || !rows.length) revealUntil=0;
+        var reveal=rail && now<revealUntil;
+        if (!single || !seen[active]) active=null;
+        [recent,labels].forEach(function(map){
+            Object.keys(map).forEach(function(k){if(!seen[k])delete map[k];});
+        });
+        var grouped=rail && rows.length>0 && next.length===0;
+        var gap=number("spacing",8,32,16), cursor=0;
+        var count=number("recentAppsCount",1,10,5);
+        if (grouped) {
+            var area=rows[0].bounds;
+            var sum=rows.reduce(function(n,r){return n+r.frame[3];},0);
+            var space=area[3]-104-sum;
+            if (rows.length>1) gap=Math.min(gap, Math.floor(space/(rows.length-1)));
+            grouped=space>=0 && gap>=4;
+            cursor=area[1]+60+Math.floor((space-gap*(rows.length-1))*number("anchor",0,100,50)/100);
+        }
+        rows.sort(function(a,b){
+            if(grouped) return (a.rank-b.rank) || ((recent[b.key]||0)-(recent[a.key]||0));
+            return (a.old ? a.old.y : Infinity)-(b.old ? b.old.y : Infinity);
+        });
+        rows.forEach(function(row,index){
             var b=row.bounds, f=row.frame;
             var since=now;
             if (auto && row.old && row.old.auto && row.old.left===left &&
                 row.old.width===b[2] && row.old.height===b[3])
                 since=Math.min(row.old.since,now);
             // Leave at least 52 points of the native button accessible.
-            var inset=auto && now-since>=delay ? Math.max(0,f[2]-52) : 0;
+            var inset=!reveal && auto && now-since>=delay ? Math.max(0,f[2]-52) : 0;
             var x=left ? b[0]-inset : b[0]+b[2]-f[2]+inset;
             var top=b[1]+60, bottom=b[1]+b[3]-44-f[3];
             var y=clamp(row.old ? row.old.y : f[1],top,bottom);
+            if (grouped) { y=cursor; cursor+=f[3]+gap; }
+            caption(row,rail && !reveal && (!!pref("hideLabels") || index>=count || inset>0),left && inset>0);
             function free(t) {
                 return t<=bottom && !next.some(function(s){return t<s.y+s.h+8 && t+f[3]+8>s.y;});
             }
-            if (!free(y)) {
+            if (!grouped && !free(y)) {
                 for (y=top; y<=bottom && !free(y); y+=f[3]+8) {}
                 if (y>bottom) return;
             }
@@ -153,6 +244,7 @@
         try { update(false); }
         catch (_) {
             failed=true;
+            try {update(true);} catch (_) {}
             if (stop) {stop(); stop=null;}
             log("[EdgeDrawer] layout unavailable; paused");
         }
@@ -161,11 +253,11 @@
         if (stop) {stop(); stop=null;}
         if (!on) {
             try { update(true); } catch (_) {log("[EdgeDrawer] reset unavailable");}
-            slots=[]; history=Object.create(null); return;
+            slots=[]; revealUntil=0; history=Object.create(null); recent=Object.create(null); labels=Object.create(null); active=null; return;
         }
         failed=false; warned=false;
         stop=every(0.25,tick);
-        log("[EdgeDrawer] Alpha 3 active");
+        log("[EdgeDrawer] Alpha 4 active");
     }
     onSwitch(enable);
     enable(true);

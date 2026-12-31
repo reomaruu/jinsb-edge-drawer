@@ -17,16 +17,19 @@
         "Recent Apps",
         "Favorites"
       ],
-      "status": "pending"
+      "status": "partial",
+      "scope": "MilkyWay tab ordering only"
     },
     "recentAppsCount": {
       "default": 5,
       "min": 1,
       "max": 10,
-      "status": "pending"
+      "status": "partial",
+      "scope": "Label count only"
     },
     "favorites": {
-      "status": "pending"
+      "status": "partial",
+      "scope": "Pinned display names for minimized windows only"
     },
     "leftHanded": {
       "default": false,
@@ -39,7 +42,8 @@
     },
     "hideLabels": {
       "default": false,
-      "status": "pending"
+      "status": "partial",
+      "scope": "Initials instead of full names"
     },
     "quickswitchScale": {
       "default": 1.75,
@@ -57,7 +61,8 @@
     },
     "hideInLandscape": {
       "default": true,
-      "status": "pending"
+      "status": "partial",
+      "scope": "Undock instead of hiding"
     },
     "hapticFeedback": {
       "default": true,
