@@ -1,9 +1,9 @@
 {
   "id": "dev.edgedrawer.alpha",
-  "name": "Edge Drawer Alpha 4",
-  "version": "0.5.0",
+  "name": "Edge Drawer Alpha 5",
+  "version": "0.6.0",
   "section": "Multitasking",
-  "description": "MilkyWayのタブをまとめて切り替え。優先アプリ、履歴順、頭文字表示と自動格納に対応。",
+  "description": "タブを少し内側に引いてホールドし、上下に動かして選択。アプリごとに好きなマークも指定できます。",
   "prefs": [
     {
       "key": "left",
@@ -31,6 +31,33 @@
       "key": "rail",
       "title": "端にまとめて並べる",
       "default": true
+    },
+    {
+      "kind": "switch",
+      "key": "picker",
+      "title": "ホールドでタブを選択",
+      "default": true
+    },
+    {
+      "kind": "slider",
+      "key": "hold",
+      "title": "選択開始まで（ミリ秒）",
+      "min": 250,
+      "max": 1000,
+      "step": 50,
+      "default": 400
+    },
+    {
+      "kind": "text",
+      "key": "marks",
+      "title": "タブのマーク（例 LINE=💬,Discord=🎧）",
+      "default": ""
+    },
+    {
+      "kind": "switch",
+      "key": "markOnly",
+      "title": "指定済みタブはマークだけ表示",
+      "default": false
     },
     {
       "kind": "switch",
@@ -109,7 +136,7 @@
     },
     {
       "kind": "note",
-      "title": "内側へ引くと復帰。上下に32pt以上動かすと一覧を一時表示します。優先名は LINE,Discord のように入力します。"
+      "title": "2枚以上を格納し、1枚を内側へ引いてホールド。▶が出たら上下で選び、離すと復帰します。端に戻すとキャンセル。"
     }
   ]
 }

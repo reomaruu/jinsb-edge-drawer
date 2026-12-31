@@ -53,10 +53,11 @@
             return value;
         } catch (_) { return ""; }
     }
-    function caption(row,compact,left) {
+    function caption(row,compact,left,mark,highlight) {
         if (!row.name || row.key===null) return;
-        if (!compact) {if (labels[row.key]) title(row.view,row.key,true); return;}
-        var short=Array.from(row.name.trim()).slice(0,2).join("");
+        if (!compact && !mark && !highlight) {if (labels[row.key]) title(row.view,row.key,true); return;}
+        var short=compact ? (mark || Array.from(row.name.trim()).slice(0,2).join("")) :
+            (highlight ? "▶ " : "")+(mark ? mark+" " : "")+row.name;
         if (!short) return;
         var record=labels[row.key];
         if (record && record.short===short && record.left===left) return;
@@ -73,6 +74,26 @@
         var raw=pref(key);
         return typeof raw==="number" && isFinite(raw) ? clamp(raw,min,max) : def;
     }
+    var pick=null;
+    function parseMarks(input) {
+        var map=Object.create(null);
+        String(input||"").slice(0,512).split(/[,、，]/).forEach(function(pair){
+            var cut=pair.indexOf("=");
+            if(cut<1) return;
+            var name=pair.slice(0,cut).trim().toLowerCase(), mark=pair.slice(cut+1).trim();
+            if(name && mark && Array.from(mark).length<=8 && !/[\x00-\x1f]/.test(mark)) map[name]=mark;
+        });
+        return map;
+    }
+    // Match the released position to the same tab centers shown while dragging.
+    function candidate(state,dy) {
+        var y=state.center+dy, best=null, dist=Infinity;
+        state.tabs.forEach(function(t){
+            var delta=Math.abs(y-t.y);
+            if(delta<dist){best=t.key;dist=delta;}
+        });
+        return dist<=state.radius ? best : null;
+    }
     function update(reset) {
         var windows = views("MWWindowView");
         if (!windows || typeof windows.length !== "number" || windows.length > 16) return;
@@ -84,6 +105,15 @@
         var delay=Number(pref("autoNub-time"));
         delay=1000*(isFinite(delay) && delay>=1 ? clamp(Math.round(delay),1,30) : 5);
         var drag=!reset && !!pref("drag"), fresh=Object.create(null);
+        var picking=rail && drag && !!pref("picker");
+        var marks=rail ? parseMarks(pref("marks")) : Object.create(null);
+        var released=null;
+        var abortKey=null;
+        if (pick && (!picking || windows.length!==pick.total)) {
+            abortKey=pick.key;
+            pick=null;
+        }
+        if (pick) pick.live=false;
         var threshold=clamp(Number(pref("distance"))||40,24,80);
         for (var i=0; i<windows.length; i++) {
             var v=windows[i], parent=v.superview();
@@ -109,6 +139,7 @@
             }
             if (key!==null) seen[key]=true;
             var suspend=!!pref("landscape") && b[2]>b[3];
+            if (pick && pick.key===key && (suspend || open || !last || old)) pick=null;
             function remember(frame,isOpen) {
                 if (key!==null) fresh[key]={f:frame.slice(),open:isOpen,width:b[2],height:b[3],left:left};
             }
@@ -116,7 +147,7 @@
                 return rect(p) && (key===null || s.key===null || s.key===key) && near(s.x,f[0]) && near(s.y,f[1]) &&
                     p.every(function(n,j){return near(n,s.saved[j]);});
             });
-            if (!suspend && drag && last && last.open===open && !old &&
+            if (abortKey!==key && !suspend && drag && last && last.open===open && !old &&
                 near(f[2],last.f[2]) && near(f[3],last.f[3])) {
                 var dx=(f[0]-last.f[0])*(left ? -1 : 1), dy=f[1]-last.f[1];
                 var edge=left ? b[0]-f[0] : f[0]+f[2]-b[0]-b[2];
@@ -127,7 +158,38 @@
                             warned=true;
                             log("[EdgeDrawer] gestures unavailable; use tap");
                         }
+                        if (picking && !open && key!==null && held===true && !pick &&
+                            -dx>=18 && slots.length>=2 && slots.every(function(t){return t.key!==null;})) {
+                            var base=slots.find(function(t){return t.key===key;});
+                            if (base) {
+                                pick={total:windows.length,key:key,start:now,center:base.y+base.h/2,
+                                    radius:Math.max(20,(base.h+number("spacing",8,32,16))/2),
+                                    tabs:slots.map(function(t){return {key:t.key,y:t.y+t.h/2};})};
+                            }
+                        }
+                        if (pick && key===pick.key && held===true) {
+                            pick.live=true;
+                            if (now-pick.start>=number("hold",250,1000,400)) {
+                                pick.ready=true;
+                                pick.target=-dx>=18 ? candidate(pick,dy) : null;
+                            }
+                        }
+                        if (pick && key===pick.key && held!==true) {
+                            var session=pick;pick=null;
+                            if (session.ready) {
+                                var choice=candidate(session,dy);
+                                if (!session.invalid && held===false && -dx>=18 && choice && choice===session.target)
+                                    released=choice;
+                                old=slots.find(function(t){return t.key===key;});
+                                if (old) {move(v,f,old.x,old.y); f=[old.x,old.y,f[2],f[3]];}
+                                dx=0;dy=0;
+                            }
+                        }
                         if (held===true) {
+                            if (pick && pick.ready) {
+                                var heldTitle=title(v,key,false);
+                                caption({view:v,key:key,name:heldTitle},false,false,"",pick.target===key);
+                            }
                             fresh[key]=last;
                             slots.forEach(function(s){if(s.key===key)next.push(s);});
                             continue;
@@ -181,6 +243,31 @@
             var rank=priority.indexOf(name.trim().toLowerCase());
             rows.push({name:name,rank:rank<0 ? Infinity : rank,key:key,view:v,frame:f,saved:p,bounds:b,old:old});
         }
+        if (pick && !pick.live) pick=null;
+        if (pick && pick.tabs.some(function(t){return !seen[t.key];})) {
+            pick.target=null;
+            pick.invalid=true;
+        }
+        if (released!==null && selected===null) {
+            var idx=rows.findIndex(function(row){return row.key===released;});
+            if (idx>=0) {
+                var chosen=rows[idx];
+                try {
+                    if (!chosen.view.isOpen() && tracking(chosen.view)===false && toggleTab(chosen.view,false)) {
+                        rows.splice(idx,1);
+                        title(chosen.view,released,true);
+                        var expanded=chosen.view.frame();
+                        if (rect(expanded)) {
+                            var pos=restored(chosen.view,expanded,chosen.bounds,chosen.saved);
+                            fresh[released]={f:pos,open:true,width:chosen.bounds[2],height:chosen.bounds[3],left:left};
+                        }
+                        selected=released;
+                        recent[released]=++seq;
+                        log("[EdgeDrawer] selected");
+                    }
+                } catch (_) {log("[EdgeDrawer] selection unavailable; use tap");}
+            }
+        }
         if (single && selected!==null && active!==null && active!==selected) {
             var previous=openRows.find(function(r){return r.key===active;});
             if (previous) {
@@ -192,7 +279,7 @@
         }
         if (selected!==null) {active=selected;revealUntil=0;}
         if (!rail || !rows.length) revealUntil=0;
-        var reveal=rail && now<revealUntil;
+        var reveal=rail && (now<revealUntil || !!(pick && pick.ready));
         if (!single || !seen[active]) active=null;
         [recent,labels].forEach(function(map){
             Object.keys(map).forEach(function(k){if(!seen[k])delete map[k];});
@@ -224,7 +311,9 @@
             var top=b[1]+60, bottom=b[1]+b[3]-44-f[3];
             var y=clamp(row.old ? row.old.y : f[1],top,bottom);
             if (grouped) { y=cursor; cursor+=f[3]+gap; }
-            caption(row,rail && !reveal && (!!pref("hideLabels") || index>=count || inset>0),left && inset>0);
+            var mark=marks[row.name.trim().toLowerCase()]||"";
+            var compact=rail && !reveal && (!!pref("hideLabels") || index>=count || inset>0 || (mark && !!pref("markOnly")));
+            caption(row,compact,left && inset>0,mark,!!(pick && pick.ready && pick.target===row.key));
             function free(t) {
                 return t<=bottom && !next.some(function(s){return t<s.y+s.h+8 && t+f[3]+8>s.y;});
             }
@@ -253,11 +342,11 @@
         if (stop) {stop(); stop=null;}
         if (!on) {
             try { update(true); } catch (_) {log("[EdgeDrawer] reset unavailable");}
-            slots=[]; revealUntil=0; history=Object.create(null); recent=Object.create(null); labels=Object.create(null); active=null; return;
+            slots=[]; pick=null; revealUntil=0; history=Object.create(null); recent=Object.create(null); labels=Object.create(null); active=null; return;
         }
         failed=false; warned=false;
         stop=every(0.25,tick);
-        log("[EdgeDrawer] Alpha 4 active");
+        log("[EdgeDrawer] Alpha 5 active");
     }
     onSwitch(enable);
     enable(true);

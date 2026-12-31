@@ -5,16 +5,8 @@ const pkg=JSON.parse(readFileSync('docs/repo.json')).packages.find(p=>p.id==='de
 let tick,enable,now=0,bounds=[0,0,390,844],logs=[];
 const opts=Object.fromEntries(pkg.prefs.map(p=>[p.key,p.default]));
 Object.assign(opts,{single:true,favorites:' LINE、ChatGPT',recentAppsCount:2});
-function app(id,name){
- return {id,name,align:1,f:[30,130,100,24],p:[30,130,220,410],hash(){return id},
- frame(){return this.f.slice()},prevFrame(){return this.p.slice()},isOpen(){return this.f[2]>100},
- superview:()=>({bounds:()=>bounds}),setFrame_(f){this.f=Array.from(f)},
- titleLabel(){return {text:()=>this.name,setText_:x=>this.name=x,textAlignment:()=>this.align,setTextAlignment_:x=>this.align=x}},
- titleBar:()=>({gestureRecognizers:()=>[{state:()=>0}]}),
- minButton(){return {isEnabled:()=>true,sendActionsForControlEvents_:()=>this.tap()}},
- tap(){if(this.isOpen()){this.p=this.f.slice();this.f.splice(2,2,100,24)}
- else this.f.splice(2,2,220,410)}};
-}
+import {makeTab} from "./window-fixture.mjs";
+const app=(id,name)=>makeTab(id,name,()=>bounds);
 const a=app(1,'LINE'),b=app(2,'ChatGPT'),c=app(3,'Discord'),d=app(4,'Other');
 d.tap();
 let all=[c,b,a,d];
